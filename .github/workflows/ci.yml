@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Fazer deploy no Databricks (target prod)"
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Instalar dependências
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check . && ruff format --check .
+      - name: Testes (Spark local)
+        run: pytest -q
+
+  validate:
+    # Só roda se você configurar os segredos DATABRICKS_HOST e DATABRICKS_TOKEN no repositório.
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.DATABRICKS_HOST != ''
+      - uses: databricks/setup-cli@main
+        if: env.DATABRICKS_HOST != ''
+      - uses: astral-sh/setup-uv@v6
+        if: env.DATABRICKS_HOST != ''
+      - name: Validar bundle
+        if: env.DATABRICKS_HOST != ''
+        run: databricks bundle validate -t dev
+      - name: Deploy em prod
+        if: env.DATABRICKS_HOST != '' && github.event_name == 'workflow_dispatch' && inputs.deploy
+        run: databricks bundle deploy -t prod

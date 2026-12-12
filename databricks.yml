@@ -1,0 +1,32 @@
+# Databricks Asset Bundle: pipeline declarativo + job de orquestração como código.
+# O workspace vem do seu perfil da CLI (`databricks auth login`) ou de DATABRICKS_HOST.
+bundle:
+  name: cdc_legacy_migration
+
+include:
+  - resources/*.yml
+
+artifacts:
+  migration_wheel:
+    type: whl
+    build: uv build --wheel
+
+variables:
+  catalog:
+    description: Catálogo de destino (no Free Edition, o padrão é "workspace").
+    default: workspace
+  schema:
+    description: Schema onde ficam o volume de pouso e as tabelas migradas.
+    default: migracao_dev
+
+targets:
+  dev:
+    mode: development
+    default: true
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      schema: migracao

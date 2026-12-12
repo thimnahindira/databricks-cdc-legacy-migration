@@ -1,0 +1,32 @@
+resources:
+  jobs:
+    migration_job:
+      name: cdc-legacy-migration-job-${bundle.target}
+      description: Simula um dia do legado, aplica o CDC no lakehouse e reconcilia origem e destino.
+      max_concurrent_runs: 1
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl
+
+      tasks:
+        - task_key: generate
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/01_generate.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+
+        - task_key: apply_cdc
+          depends_on: [{task_key: generate}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.cdc_migration.id}
+
+        - task_key: reconcile
+          depends_on: [{task_key: apply_cdc}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/03_reconcile.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]

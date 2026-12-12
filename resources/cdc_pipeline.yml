@@ -1,0 +1,13 @@
+resources:
+  pipelines:
+    cdc_migration:
+      name: cdc-legacy-migration-${bundle.target}
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      serverless: true
+      channel: CURRENT
+      libraries:
+        - file:
+            path: ../src/pipeline/cdc_pipeline.py
+      configuration:
+        migration.landing_path: /Volumes/${var.catalog}/${var.schema}/landing
